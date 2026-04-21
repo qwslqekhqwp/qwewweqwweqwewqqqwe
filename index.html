@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ОЦЕНОЧКА ФИЛЬМОВ | SILVER</title>
+    <style>
+        /* Весь твой старый CSS + новые стили для Auth */
+        body { background: #0a0a0a; color: #e0e0e0; font-family: 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 20px; line-height: 1.6; }
+        h1 { text-align: center; color: #f0f0f0; text-transform: uppercase; letter-spacing: 3px; margin-bottom: 30px; font-weight: 300; }
+
+        /* Экран авторизации */
+        #auth-screen { 
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            background: #0a0a0a; z-index: 9999; flex-direction: column; align-items: center; justify-content: center; 
+        }
+        .auth-card { 
+            background: #161616; padding: 40px; border-radius: 20px; border: 1px solid #2a2a2a; 
+            text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.5); width: 300px;
+        }
+        .auth-card h2 { font-weight: 300; letter-spacing: 4px; color: #fff; margin-bottom: 25px; font-size: 1.2rem; }
+        
+        /* Кнопка выхода */
+        .logout-btn { 
+            background: transparent; color: #555; border: 1px solid #222; padding: 4px 10px; 
+            border-radius: 6px; cursor: pointer; font-size: 0.65rem; transition: 0.3s; 
+        }
+        .logout-btn:hover { color: #ff4444; border-color: #ff4444; }
+
+        /* Твои стандартные стили */
+        .nav-tabs { display: flex; justify-content: center; gap: 15px; margin-bottom: 30px; }
+        .nav-btn { background: #161616; color: #777; border: 1px solid #2a2a2a; padding: 12px 30px; border-radius: 8px; cursor: pointer; transition: 0.3s; font-weight: 600; text-transform: uppercase; font-size: 0.8rem; letter-spacing: 1px; }
+        .nav-btn.active { background: #c0c0c0; color: #000; border-color: #c0c0c0; box-shadow: 0 4px 20px rgba(192, 192, 192, 0.2); }
+        .nav-btn:hover:not(.active) { border-color: #c0c0c0; color: #c0c0c0; }
+
+        .header-controls { max-width: 800px; margin: 0 auto 20px; display: flex; justify-content: space-between; align-items: center; }
+        .current-user-badge { font-size: 0.7rem; color: #c0c0c0; text-transform: uppercase; letter-spacing: 1px; border-left: 2px solid #c0c0c0; padding-left: 10px; }
+
+        input, select, textarea { padding: 12px 16px; background: #111 !important; color: #fff !important; border: 1px solid #333 !important; border-radius: 10px; width: 100%; box-sizing: border-box; outline: none; font-size: 0.9rem; margin-bottom: 10px; }
+        input:focus { border-color: #c0c0c0 !important; }
+
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 25px; margin-top: 20px; }
+        .card { background: #161616; border-radius: 12px; overflow: hidden; border: 1px solid #2a2a2a; transition: 0.3s ease; position: relative; cursor: pointer; }
+        .card:hover { transform: translateY(-5px); border-color: #c0c0c0; }
+        .card img { width: 100%; height: 260px; object-fit: cover; filter: grayscale(40%); }
+        .card-info { padding: 15px; text-align: center; }
+        .rating-badge { background: #c0c0c0; color: #000; padding: 3px 10px; border-radius: 4px; font-weight: 800; }
+
+        /* Модалка и слайдеры */
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); overflow-y: auto; }
+        .modal-content { background: #161616; margin: 2% auto; padding: 30px; width: 90%; max-width: 650px; border-radius: 20px; border: 1px solid #333; position: relative; }
+        .score-group { background: #0a0a0a; padding: 10px 15px; border-radius: 10px; border: 1px solid #2a2a2a; margin-bottom: 8px; }
+        .score-group.locked { opacity: 0.2; pointer-events: none; filter: grayscale(1); }
+        .score-row { display: flex; align-items: center; gap: 10px; }
+        .score-label { flex: 0 0 90px; font-size: 0.75rem; color: #888; text-transform: uppercase; }
+        input[type="range"] { -webkit-appearance: none; width: 100%; background: transparent; }
+        input[type="range"]::-webkit-slider-runnable-track { height: 6px; background: #333; border-radius: 3px; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; height: 18px; width: 18px; border-radius: 50%; background: #c0c0c0; margin-top: -6px; }
+        
+        .total-score-big { text-align: center; margin: 25px 0; padding: 20px; background: #c0c0c0; color: #000; border-radius: 15px; font-weight: bold; }
+        .save-btn { background: #c0c0c0; color: #000; border: none; padding: 15px; border-radius: 10px; font-weight: bold; cursor: pointer; width: 100%; text-transform: uppercase; }
+        .admin-panel { text-align: center; margin-bottom: 20px; }
+        .add-btn { background: transparent; color: #c0c0c0; border: 1px solid #c0c0c0; padding: 10px 20px; border-radius: 20px; cursor: pointer; font-size: 0.7rem; text-transform: uppercase; }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+    <div id="auth-screen">
+        <div class="auth-card">
+            <h2>ВХОД В СИСТЕМУ</h2>
+            <input type="password" id="secret-code" placeholder="Секретный код" style="text-align: center;">
+            <button onclick="login()" class="save-btn">ПОДТВЕРДИТЬ</button>
+        </div>
+    </div>
+
+    <div class="header-controls">
+        <div id="user-display" class="current-user-badge">Загрузка...</div>
+        <button class="logout-btn" onclick="logout()">ВЫЙТИ</button>
+    </div>
+
+    <h1>🎬 ОЦЕНОЧКА ФИЛЬМОВ</h1>
+
+    <div class="nav-tabs">
+        <button id="tab-grid" class="nav-btn active" onclick="switchTab('grid')">Фильмы</button>
+        <button id="tab-stats" class="nav-btn" onclick="switchTab('stats')">Статистика</button>
+    </div>
+
+    <div id="main-view">
+        <div class="admin-panel">
+            <button onclick="toggleForm()" class="add-btn">+ Добавить фильм</button>
+            <div id="form-container" style="display: none; max-width: 800px; margin: 20px auto; background: #161616; padding: 20px; border-radius: 12px; border: 1px solid #2a2a2a;">
+                <form id="add-movie-form" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <input type="text" id="new-title" placeholder="Название фильма" required style="grid-column: span 2;">
+                    <input type="text" id="new-poster" placeholder="URL постера" style="grid-column: span 2;">
+                    <input type="number" id="new-year" placeholder="Год">
+                    <input type="text" id="new-genre" placeholder="Жанр">
+                    <input type="text" id="new-producer" placeholder="Режиссер">
+                    <input type="text" id="new-actors" placeholder="Актеры">
+                    <select id="new-status" style="grid-column: span 2;">
+                        <option value="Не просмотрено">Не просмотрено</option>
+                        <option value="Просмотрено">Просмотрено</option>
+                    </select>
+                    <button type="submit" class="save-btn" style="grid-column: span 2;">Добавить фильм</button>
+                </form>
+            </div>
+        </div>
+
+        <div style="max-width: 800px; margin: 0 auto 25px;">
+            <input type="text" id="search-input" placeholder="Поиск фильма..." oninput="applyFilters()">
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+                <select id="filter-genre" onchange="applyFilters()"></select>
+                <select id="filter-producer" onchange="applyFilters()"></select>
+                <select id="sort-select" onchange="applyFilters()">
+                    <option value="newest">Сначала новые</option>
+                    <option value="rating-desc">Топ рейтинга</option>
+                    <option value="title-asc">А-Я</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="movie-grid" class="grid"></div>
+    </div>
+
+    <div id="stats-container" style="display: none; max-width: 900px; margin: 0 auto;"></div>
+
+    <div id="movie-modal" class="modal">
+        <div class="modal-content">
+            <span style="position:absolute; right:20px; top:10px; cursor:pointer; font-size:1.5rem;" onclick="closeModal()">&times;</span>
+            <div id="modal-body"></div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
